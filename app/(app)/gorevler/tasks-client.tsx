@@ -34,6 +34,8 @@ export function TasksClient() {
   const intl = isIntl(me)
   const [status, setStatus] = useState<TaskStatus | null>(null)
   const [scope, setScope] = useState<string>("all")
+  // à gauche : mes görev (je les ai créés ou ils me sont attribués, « Tüm ekip » compris) ; à droite : les autres
+  const [whose, setWhose] = useState<"mine" | "others">("mine")
   // "" = tous les görev, NO_PROJECT = ceux sans projet, sinon le nom du projet
   const [project, setProject] = useState<string>("")
   const [openId, setOpenId] = useState<string | null>(params.get("open"))
@@ -49,10 +51,16 @@ export function TasksClient() {
     [tasks, scope],
   )
   const STATUS_RANK = { todo: 0, in_progress: 1, done: 2 }
+  const [mine, others] = useMemo(() => {
+    const isMine = (x: Task) => x.created_by === me.id || x.assignee_ids?.includes(me.id) || (x.assign_all && x.station_id === me.station_id)
+    return [scoped.filter(isMine), scoped.filter((x) => !isMine(x))]
+  }, [scoped, me.id, me.station_id])
+  const openCount = (rows: Task[]) => rows.filter((x) => x.status !== "done").length
+  const viewed = whose === "mine" ? mine : others
   // projets de la station (ou de toutes pour Uluslararası) : en cours / total, les projets terminés en dernier
   const projects = useMemo(() => {
     const m = new Map<string, { open: number; total: number }>()
-    for (const x of scoped) {
+    for (const x of viewed) {
       if (!x.project) continue
       const p = m.get(x.project) ?? { open: 0, total: 0 }
       p.total++
@@ -60,9 +68,9 @@ export function TasksClient() {
       m.set(x.project, p)
     }
     return [...m].sort(([a, pa], [b, pb]) => Number(!pa.open) - Number(!pb.open) || a.localeCompare(b, "tr"))
-  }, [scoped])
+  }, [viewed])
   useEffect(() => { if (project && project !== NO_PROJECT && !projects.some(([name]) => name === project)) setProject("") }, [project, projects])
-  const inProject = scoped.filter((x) => !project || (project === NO_PROJECT ? !x.project : x.project === project))
+  const inProject = viewed.filter((x) => !project || (project === NO_PROJECT ? !x.project : x.project === project))
   const list = inProject.filter((x) => !status || x.status === status).sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status] || PRIO[a.priority] - PRIO[b.priority] || (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"))
   const open = tasks.find((x) => x.id === openId) ?? null
 
@@ -95,6 +103,16 @@ export function TasksClient() {
       {intl && (
         <Chips value={scope} onChange={setScope} options={[{ id: "all", label: t("common.all") }, ...stations.map((s) => ({ id: s.id, label: s.city, color: s.color }))]} />
       )}
+      <Segmented
+        layoutId="tasks-whose"
+        value={whose}
+        onChange={(v) => { setWhose(v); setProject("") }}
+        options={[
+          { id: "mine", label: t("tasks.mine"), count: openCount(mine) },
+          { id: "others", label: t(intl ? "tasks.othersShort" : "tasks.others"), count: openCount(others) },
+        ]}
+        className="text-xs"
+      />
       {projects.length > 0 && (
         <Chips
           value={project}
@@ -102,7 +120,7 @@ export function TasksClient() {
           options={[
             { id: "", label: t("common.all") },
             ...projects.map(([name, p]) => ({ id: name, label: <span className="flex items-center gap-1"><FolderOpen className="size-3.5" /> {name} <span className="font-normal opacity-75">{p.total - p.open}/{p.total}</span></span> })),
-            ...(scoped.some((x) => !x.project) ? [{ id: NO_PROJECT, label: t("tasks.noProject") }] : []),
+            ...(viewed.some((x) => !x.project) ? [{ id: NO_PROJECT, label: t("tasks.noProject") }] : []),
           ]}
         />
       )}
