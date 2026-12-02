@@ -101,6 +101,8 @@ export type Task = {
   assign_all: boolean
   created_by: string | null
   due_date: string | null
+  /** projet qui regroupe plusieurs görev (ex. « ytb2 »), propre à la station */
+  project: string | null
   completed_at: string | null
   created_at: string
   task_comments: { count: number }[]

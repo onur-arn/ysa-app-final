@@ -3,7 +3,7 @@
 import { Linkified } from "@/components/linkified"
 import { ProfileLink } from "@/components/profile/profile-link"
 import { useQueryClient } from "@tanstack/react-query"
-import { CalendarClock, Pencil, Send, Trash2, Users } from "lucide-react"
+import { CalendarClock, FolderOpen, Pencil, Send, Trash2, Users } from "lucide-react"
 import { useState } from "react"
 import { Avatar, MemberAvatar } from "@/components/avatar"
 import { StationBadge } from "@/components/station-badge"
@@ -57,6 +57,7 @@ export function TaskDetail({ task, onClose, onEdit, onStatus }: { task: Task | n
         <div className="flex flex-wrap items-center gap-2">
           <Pill tone={prio.tone}>{t(`tasks.priority.${task.priority}`)}</Pill>
           <StationBadge id={task.station_id} className="py-0.5 text-[11px]" />
+          {task.project && <Pill tone="neutral"><FolderOpen className="size-3" /> {task.project}</Pill>}
           {task.due_date && <Pill tone={isOverdue(task) ? "red" : "neutral"}><CalendarClock className="size-3" /> {fmtDate(task.due_date, { day: "numeric", month: "long" })}</Pill>}
         </div>
         <div className="grid grid-cols-3 gap-1.5">
